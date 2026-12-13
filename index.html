@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1f4e3d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="杭写真">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<title>測量杭 写真撮影</title>
+<style>
+:root{--g:#1f4e3d;--g2:#2e7d5b;--bg:#f4f5f2;--card:#fff;--ink:#16191a;--mut:#5f6866;--line:#d9ddd8;--warn:#b3541e;--ok:#1d7a3e;--part:#c98a00;--blue:#1a5fd1;--r:12px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif;font-size:16px}
+body{padding-bottom:env(safe-area-inset-bottom)}
+header{position:sticky;top:0;z-index:20;background:var(--g);color:#fff;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;display:flex;align-items:center;gap:8px}
+header h1{font-size:17px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header button{background:rgba(255,255,255,.15);color:#fff;border:0;border-radius:8px;padding:8px 10px;font-size:15px}
+.gps{font-size:12px;padding:3px 8px;border-radius:20px;background:rgba(255,255,255,.18);white-space:nowrap}
+.gps.good{background:#3fae6b}.gps.mid{background:#c98a00}.gps.bad{background:#b3541e}
+nav.tabs{position:sticky;top:calc(env(safe-area-inset-top) + 52px);z-index:19;display:flex;background:#fff;border-bottom:1px solid var(--line)}
+nav.tabs button{flex:1;border:0;background:none;padding:12px 0;font-size:15px;color:var(--mut);border-bottom:3px solid transparent}
+nav.tabs button.on{color:var(--g);border-bottom-color:var(--g);font-weight:700}
+main{padding:12px;max-width:720px;margin:0 auto}
+.card{background:var(--card);border-radius:var(--r);padding:14px;margin-bottom:12px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.card h2{font-size:15px;margin:0 0 10px;color:var(--mut);font-weight:600}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:10px;padding:11px 14px;font-size:16px;min-height:46px}
+.btn.pri{background:var(--g);border-color:var(--g);color:#fff;font-weight:700}
+.btn.warn{color:var(--warn);border-color:#e7c3ad}
+.btn.blk{display:flex;width:100%}
+.btn:disabled{opacity:.45}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row>*{flex:1 1 auto}
+input,select{font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);min-height:46px;width:100%}
+label.f{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+.pt-name{font-size:40px;font-weight:800;letter-spacing:.5px;line-height:1.1}
+.pt-kind{color:var(--mut);font-size:14px}
+.pill{display:inline-block;font-size:13px;padding:3px 9px;border-radius:20px;background:#eceeea;color:var(--mut);margin-right:4px}
+.pill.ok{background:#d9f0e1;color:var(--ok);font-weight:700}
+.seg{display:flex;border:2px solid var(--g);border-radius:12px;overflow:hidden;margin:12px 0}
+.seg button{flex:1;border:0;background:#fff;color:var(--g);font-size:17px;padding:12px 0;font-weight:700}
+.seg button.on{background:var(--g);color:#fff}
+.shoot{width:100%;min-height:84px;font-size:22px;font-weight:800;border-radius:16px;border:0;background:#d9342b;color:#fff;box-shadow:0 3px 0 #9f231c}
+.shoot:active{transform:translateY(2px);box-shadow:0 1px 0 #9f231c}
+.thumbs{display:flex;gap:8px;margin-top:10px}
+.thumb{flex:1;position:relative;border-radius:10px;overflow:hidden;background:#e6e8e4;aspect-ratio:4/3;display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:13px}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb span{position:absolute;left:6px;top:6px;background:rgba(0,0,0,.6);color:#fff;font-size:12px;padding:2px 6px;border-radius:6px}
+.cand{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line)}
+.cand:last-child{border-bottom:0}
+.cand b{font-size:19px;min-width:84px}
+.cand .d{margin-left:auto;text-align:right;font-size:14px;color:var(--mut)}
+.st{width:14px;height:14px;border-radius:50%;background:#c6cbc5;flex:none}
+.st.part{background:var(--part)}.st.done{background:var(--ok)}
+.arrow{display:inline-block;font-size:22px;transition:transform .2s}
+.list .cand{cursor:pointer}
+.note{font-size:13px;color:var(--mut);line-height:1.6}
+.alert{background:#fff4e5;border:1px solid #f0c98a;border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:12px;line-height:1.6}
+.alert.err{background:#fdecea;border-color:#efb2aa}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translateX(-50%);background:#222;color:#fff;padding:12px 18px;border-radius:12px;font-size:15px;z-index:99;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:.95}
+#busy{position:fixed;inset:0;background:rgba(255,255,255,.7);display:none;align-items:center;justify-content:center;z-index:98;font-size:18px;font-weight:700;color:var(--g)}
+#busy.on{display:flex}
+dialog{border:0;border-radius:16px;padding:16px;width:min(92vw,520px);max-height:88vh}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog h3{margin:0 0 8px}
+.mapwrap{position:relative;height:calc(100vh - 190px);min-height:360px;background:#fff;border-radius:var(--r);overflow:hidden;touch-action:none}
+#map{width:100%;height:100%;display:block}
+.mapbtns{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:8px}
+.mapbtns .btn{min-height:42px;padding:8px 12px;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.stat{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}
+.stat div{background:#f1f3ef;border-radius:10px;padding:8px 2px}
+.stat b{display:block;font-size:22px}
+.stat small{font-size:12px;color:var(--mut)}
+.site{display:flex;align-items:center;gap:10px;padding:12px 4px;border-bottom:1px solid var(--line)}
+.site:last-child{border-bottom:0}
+.site div{flex:1}
+.site small{color:var(--mut)}
+.qsel{display:flex;flex-direction:column;gap:6px}
+.qopt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff}
+.qopt:has(input:checked){border-color:var(--g);background:#eef6f1}
+.qopt input{width:22px;height:22px;min-height:0;margin:2px 0 0;accent-color:var(--g);flex:none}
+.qopt em{font-style:normal;font-size:12px;color:var(--g);margin-left:8px}
+.qopt small{color:var(--mut)}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <button id="backBtn" class="hidden" data-act="home">◀ 現場</button>
+  <h1 id="title">測量杭 写真撮影</h1>
+  <span id="gpsBadge" class="gps">GPS --</span>
+</header>
+<nav class="tabs hidden" id="tabs">
+  <button data-tab="shoot" class="on">撮影</button>
+  <button data-tab="list">点一覧</button>
+  <button data-tab="map">配置図</button>
+  <button data-tab="out">出力・設定</button>
+</nav>
+<main id="main"></main>
+
+<input type="file" id="camIn" accept="image/*" capture="environment" class="hidden">
+<input type="file" id="simaIn" accept=".sim,.sima,.txt,.csv,*/*" class="hidden">
+<input type="file" id="zipIn" accept=".zip,application/zip" class="hidden">
+
+<dialog id="dlg"><div id="dlgBody"></div></dialog>
+<div id="toast"></div>
+<div id="busy">処理中…</div>
+
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
