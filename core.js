@@ -96,11 +96,25 @@
   }
 
   // ---------------- 点名・杭種 ----------------
-  const KIND = { S: '石杭', C: 'コンクリート杭', P: 'プラスチック杭', M: '金属プレート', R: '金属鋲', N: '刻み' };
-  function kindOf(name) {
-    const c = String(name || '').trim().charAt(0).toUpperCase();
-    return KIND[c] || '図上点(仮杭)';
+  const KIND = { S: '石杭', C: 'コンクリート杭', P: 'プラスチック杭', M: '金属プレート', R: '金属鋲', N: '刻み', Y: '図上点(仮杭)' };
+  const KIND_CODES = ['S', 'C', 'P', 'M', 'R', 'N', 'Y'];
+  const KIND_POS = { auto: '自動（末尾が杭種記号なら末尾、なければ先頭）', head: '先頭の英字', tail: '末尾の英字' };
+  /** 点名から杭種記号を判定。pos: 'auto' | 'head' | 'tail' */
+  function kindCodeOf(name, pos) {
+    const s = String(name || '').trim().normalize('NFKC').toUpperCase();
+    const h = s.charAt(0), t = s.charAt(s.length - 1);
+    const isK = c => KIND_CODES.includes(c);
+    if (pos === 'head') return KIND[h] ? h : 'Y';
+    if (pos === 'tail') return KIND[t] ? t : 'Y';
+    if (s.length > 1 && isK(t) && /[0-9]/.test(s.charAt(s.length - 2))) return t;   // 自動：数字の直後の末尾英字
+    return KIND[h] ? h : 'Y';
   }
+  /** 杭種名。override（手動設定の記号）があればそれを優先 */
+  function kindOf(name, pos, override) {
+    const c = override && KIND[override] ? override : kindCodeOf(name, pos || 'auto');
+    return KIND[c] || KIND.Y;
+  }
+
   /** ファイル名に使えない文字と区切り文字 _ を置換 */
   function sanitizeName(s) {
     return String(s || '').trim().replace(/[\\/:*?"<>|_\s]/g, '-');
@@ -425,7 +439,7 @@
   }
 
   const api = {
-    ZONES, llToXY, xyToLL, guessZone, kindOf, sanitizeName, normName, decodeText, parseSIMA, orderParcel,
+    ZONES, llToXY, xyToLL, guessZone, kindOf, kindCodeOf, KIND, KIND_CODES, KIND_POS, sanitizeName, normName, decodeText, parseSIMA, orderParcel,
     exifDate, parseExifDate, readExifDate, buildExifSegment, insertExif, crc32, makeZipParts, readZip, csv,
     distBearing, bearingLabel, speechToName, matchPoints, pad
   };
