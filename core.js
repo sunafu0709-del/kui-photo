@@ -96,18 +96,27 @@
   }
 
   // ---------------- 点名・杭種 ----------------
-  const KIND = { S: '石杭', C: 'コンクリート杭', P: 'プラスチック杭', M: '金属プレート', R: '金属鋲', N: '刻み', Y: '図上点(仮杭)' };
-  const KIND_CODES = ['S', 'C', 'P', 'M', 'R', 'N', 'Y'];
+  const KIND = { S: '石杭', C: 'コンクリート杭', P: 'プラスチック杭', M: '金属プレート', R: '金属鋲', N: '刻み', Y: '図上点(仮杭)', KJ: '基準点', TK: '多角点' };
+  const KIND_CODES = ['S', 'C', 'P', 'M', 'R', 'N', 'Y'];       // 点名の英字から判定する杭種
+  const CTRL_CODES = ['KJ', 'TK'];                             // 手動でのみ設定（杭写真とは別フォルダ）
   const KIND_POS = { auto: '自動（末尾が杭種記号なら末尾、なければ先頭）', head: '先頭の英字', tail: '末尾の英字' };
   /** 点名から杭種記号を判定。pos: 'auto' | 'head' | 'tail' */
   function kindCodeOf(name, pos) {
     const s = String(name || '').trim().normalize('NFKC').toUpperCase();
     const h = s.charAt(0), t = s.charAt(s.length - 1);
     const isK = c => KIND_CODES.includes(c);
-    if (pos === 'head') return KIND[h] ? h : 'Y';
-    if (pos === 'tail') return KIND[t] ? t : 'Y';
+    if (pos === 'head') return isK(h) ? h : 'Y';
+    if (pos === 'tail') return isK(t) ? t : 'Y';
     if (s.length > 1 && isK(t) && /[0-9]/.test(s.charAt(s.length - 2))) return t;   // 自動：数字の直後の末尾英字
-    return KIND[h] ? h : 'Y';
+    return isK(h) ? h : 'Y';
+  }
+  /** 点名から杭種の英字が見つかったか（false＝判定できず図上点扱い） */
+  function kindSure(name, pos) {
+    const s = String(name || '').trim().normalize('NFKC').toUpperCase();
+    const h = s.charAt(0), t = s.charAt(s.length - 1);
+    if (pos === 'head') return KIND_CODES.includes(h);
+    if (pos === 'tail') return KIND_CODES.includes(t);
+    return (s.length > 1 && KIND_CODES.includes(t) && /[0-9]/.test(s.charAt(s.length - 2))) || KIND_CODES.includes(h);
   }
   /** 杭種名。override（手動設定の記号）があればそれを優先 */
   function kindOf(name, pos, override) {
@@ -439,7 +448,7 @@
   }
 
   const api = {
-    ZONES, llToXY, xyToLL, guessZone, kindOf, kindCodeOf, KIND, KIND_CODES, KIND_POS, sanitizeName, normName, decodeText, parseSIMA, orderParcel,
+    ZONES, llToXY, xyToLL, guessZone, kindOf, kindCodeOf, kindSure, KIND, KIND_CODES, CTRL_CODES, KIND_POS, sanitizeName, normName, decodeText, parseSIMA, orderParcel,
     exifDate, parseExifDate, readExifDate, buildExifSegment, insertExif, crc32, makeZipParts, readZip, csv,
     distBearing, bearingLabel, speechToName, matchPoints, pad
   };

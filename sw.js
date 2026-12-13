@@ -1,5 +1,5 @@
 /* オフライン用キャッシュ（更新時は VERSION を上げる） */
-const VERSION = 'kui-v1.3.0';
+const VERSION = 'kui-v1.4.0';
 const FILES = ['./', './index.html', './core.js', './app.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

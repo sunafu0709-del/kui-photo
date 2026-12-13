@@ -4,7 +4,7 @@
   const C = window.KuiCore;
   const $ = s => document.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '1.3.0';
+  const APP_VER = '1.4.0';
   // 解像度プリセット（4:3 横固定）。台帳枠 8.67cm 幅での印刷密度を併記
   const QUALITY = {
     low: { label: '軽量', w: 1024, h: 768, kb: 150, dpi: 300, note: '容量優先・印刷判読の下限' },
@@ -63,6 +63,15 @@
   const kindPos = () => (S.site && S.site.settings.kindPos) || 'auto';
   const kindCode = p => (p.kind && C.KIND[p.kind]) ? p.kind : C.kindCodeOf(p.name, kindPos());
   const kindName = p => C.KIND[kindCode(p)];
+  const isCtrl = p => C.CTRL_CODES.includes(kindCode(p));
+  const kindUnsure = p => !p.kind && !C.kindSure(p.name, kindPos());
+  const CTRL_COLOR = { KJ: '#1a5fd1', TK: '#7a3fb8' };
+  function kindLabel(p) {
+    const c = kindCode(p);
+    if (C.CTRL_CODES.includes(c)) return `<span class="pill" style="background:${CTRL_COLOR[c]};color:#fff">${C.KIND[c]}</span>`;
+    if (kindUnsure(p)) return `${esc(C.KIND.Y)}<span class="pill" style="background:#fff4e5;color:var(--warn);margin-left:4px">判定できず</span>`;
+    return esc(C.KIND[c]);
+  }
   const kindPt = name => S.ptMap[name] ? kindName(S.ptMap[name]) : C.kindOf(name, kindPos());
   function kindPosSelect(id, val) {
     return `<select id="${id}">${Object.entries(C.KIND_POS).map(([k, v]) => `<option value="${k}"${k === val ? ' selected' : ''}>${v}</option>`).join('')}</select>`;
@@ -187,7 +196,7 @@
   }
 
   function setTab(t) {
-    S.tab = t;
+    S.tab = t; if (t !== 'list') S.bulk = null;
     document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
     ({ shoot: renderShoot, list: renderList, map: renderMap, out: renderOut })[t]();
     window.scrollTo(0, 0);
@@ -204,7 +213,7 @@
       ${noPts ? `<div class="alert">測点がありません。「出力・設定」からSIMAを読み込むか、「＋点追加」で登録してください。</div>` : ''}
       <div class="card">
         ${p ? `<div class="row" style="align-items:flex-start"><div><div class="pt-name">${esc(p.name)}</div>
-          <div class="pt-kind">${esc(kindName(p))}${p.kind ? '（手動）' : ''}${p.src === 'added' ? '・現場追加点' : ''} <button class="btn" style="min-height:30px;padding:2px 10px;font-size:13px" data-act="kindDlg">杭種を変更</button></div></div>
+          <div class="pt-kind">${kindLabel(p)}${p.kind && !isCtrl(p) ? '（手動）' : ''}${p.src === 'added' ? '・現場追加点' : ''} <button class="btn" style="min-height:30px;padding:2px 10px;font-size:13px" data-act="kindDlg">杭種を変更</button></div></div>
           <div style="flex:0;text-align:right" id="selDist"></div></div>
           <div style="margin-top:6px"><span class="pill ${st.far ? 'ok' : ''}">遠景 ${st.far ? '✓' : '未'}</span><span class="pill ${st.near ? 'ok' : ''}">近景 ${st.near ? '✓' : '未'}</span></div>
           <div class="seg"><button data-act="cat" data-v="1" class="${S.cat === '1' ? 'on' : ''}">遠景 _1</button><button data-act="cat" data-v="2" class="${S.cat === '2' ? 'on' : ''}">近景 _2</button></div>
@@ -247,7 +256,7 @@
       const r = C.distBearing(S.gps, p);
       d = `<span class="arrow" style="transform:rotate(${r.b}deg)">↑</span> ${r.d < 1000 ? r.d.toFixed(0) + 'm' : (r.d / 1000).toFixed(1) + 'km'}<br><small>${C.bearingLabel(r.b)}</small>`;
     }
-    return `<div class="cand" data-act="sel" data-name="${esc(p.name)}"><span class="st ${st}"></span><b>${esc(p.name)}</b><small class="note">${esc(kindName(p))}</small><span class="d">${d}</span></div>`;
+    return `<div class="cand" data-act="sel" data-name="${esc(p.name)}"><span class="st ${st}"></span><b>${esc(p.name)}</b><small class="note">${kindLabel(p)}</small><span class="d">${d}</span></div>`;
   }
   function renderNearby() {
     const box = $('#nearby'); if (!box) return;
@@ -389,7 +398,7 @@
       <input id="apName" placeholder="例：P601" autocapitalize="characters">
       <p class="note" id="apKind"></p>
       <label class="f">杭種</label>
-      <select id="apKindSel"><option value="">自動（点名から判定）</option>${C.KIND_CODES.map(k => `<option value="${k}">${k}：${C.KIND[k]}</option>`).join('')}</select>
+      <select id="apKindSel"><option value="">自動（点名から判定）</option>${C.KIND_CODES.map(k => `<option value="${k}">${k}：${C.KIND[k]}</option>`).join('')}<optgroup label="杭写真とは別フォルダ">${C.CTRL_CODES.map(k => `<option value="${k}">${C.KIND[k]}</option>`).join('')}</optgroup></select>
       <label class="f"><input type="checkbox" id="apPos" ${canPos ? 'checked' : 'disabled'} style="width:auto;min-height:0"> 現在のGPS位置を点の位置として記録${canPos ? `（±${Math.round(S.gps.acc)}m）` : '（GPSなし）'}</label>
       <div class="row" style="margin-top:12px"><button class="btn" data-act="close">取消</button><button class="btn pri" data-act="addPtOk">追加して選択</button></div>`);
     const n = $('#apName');
@@ -415,6 +424,10 @@
       <div class="qsel">
         <label class="qopt"><input type="radio" name="kd" value=""${!p.kind ? ' checked' : ''}><span><b>自動</b><br><small>${esc(auto)}</small></span></label>
         ${C.KIND_CODES.map(k => `<label class="qopt"><input type="radio" name="kd" value="${k}"${p.kind === k ? ' checked' : ''}><span><b>${C.KIND[k]}</b>　<small>${k}</small></span></label>`).join('')}
+      </div>
+      <p class="note" style="margin:12px 0 6px"><b>基準点・多角点</b>（点名のまま「基準点・多角点写真」フォルダに分けて出力。台帳には入りません）</p>
+      <div class="qsel">
+        ${C.CTRL_CODES.map(k => `<label class="qopt"><input type="radio" name="kd" value="${k}"${p.kind === k ? ' checked' : ''}><span><b>${C.KIND[k]}</b></span></label>`).join('')}
       </div>
       ${p.kindChangedAt ? `<p class="note">前回の変更：${fmtDate(p.kindChangedAt)}（${esc(p.kindBefore || '')} → ${esc(kindName(p))}）</p>` : ''}
       <p class="note">撮影の前でも後でも変更できます。写真はそのままで、杭種だけが変わります。${S.site.lastExport ? '<b>ZIP出力済みの現場です。変更後はZIPを出力し直してください。</b>' : ''}</p>
@@ -484,15 +497,42 @@
   function renderList() {
     const pts = S.site.points;
     const f = S.listFilter;
-    const shown = pts.filter(p => f === 'all' || (f === 'todo' && status(p.name).st !== 'done') || (f === 'added' && p.src === 'added'));
+    const shown = pts.filter(p => f === 'all' || (f === 'todo' && status(p.name).st !== 'done') || (f === 'added' && p.src === 'added')
+      || (f === 'ctrl' && isCtrl(p)) || (f === 'unsure' && kindUnsure(p)));
     const others = active().filter(p => p.cat === 'other');
+    const nUnsure = pts.filter(kindUnsure).length, nCtrl = pts.filter(isCtrl).length;
+    const B = S.bulk;
     $('#main').innerHTML = `
-      <div class="card"><div class="seg" style="margin:0">
+      <div class="card"><div class="seg segs" style="margin:0">
         <button data-act="lf" data-v="all" class="${f === 'all' ? 'on' : ''}">すべて</button>
         <button data-act="lf" data-v="todo" class="${f === 'todo' ? 'on' : ''}">未完了</button>
-        <button data-act="lf" data-v="added" class="${f === 'added' ? 'on' : ''}">追加点</button></div></div>
-      <div class="card list">${shown.map(candHTML).join('') || '<p class="note">該当する点はありません。</p>'}</div>
-      ${others.length ? `<div class="card"><h2>杭以外の写真（${others.length}枚）</h2>${others.map(p => `<div class="cand" data-act="view" data-id="${p.id}"><img src="${p.thumb}" style="width:64px;border-radius:6px"><span>${esc(fileName(p))}</span></div>`).join('')}</div>` : ''}`;
+        <button data-act="lf" data-v="ctrl" class="${f === 'ctrl' ? 'on' : ''}">基準点等${nCtrl ? ' ' + nCtrl : ''}</button>
+        <button data-act="lf" data-v="unsure" class="${f === 'unsure' ? 'on' : ''}">要確認${nUnsure ? ' ' + nUnsure : ''}</button>
+        <button data-act="lf" data-v="added" class="${f === 'added' ? 'on' : ''}">追加点</button></div>
+        ${f === 'unsure' ? '<p class="note" style="margin:8px 0 0">点名から杭種を判定できず「図上点」扱いになっている点です。基準点・多角点や実際の杭種を設定してください。</p>' : ''}
+        ${B ? '' : `<button class="btn blk" style="margin-top:10px" data-act="bulkOn">まとめて杭種を設定</button>`}</div>
+      <div class="card list"${B ? ' style="margin-bottom:150px"' : ''}>${shown.map(p => B ? bulkRow(p) : candHTML(p)).join('') || '<p class="note">該当する点はありません。</p>'}</div>
+      ${others.length && !B ? `<div class="card"><h2>杭以外の写真（${others.length}枚）</h2>${others.map(p => `<div class="cand" data-act="view" data-id="${p.id}"><img src="${p.thumb}" style="width:64px;border-radius:6px"><span>${esc(fileName(p))}</span></div>`).join('')}</div>` : ''}
+      ${B ? `<div class="bulkbar"><div class="row" style="flex-wrap:nowrap"><b style="flex:0 0 auto">${B.size}点を選択</b>
+          <button class="btn" style="flex:0 0 auto;min-height:38px" data-act="bulkAll">表示中を全選択</button></div>
+        <div class="row" style="margin-top:8px;flex-wrap:nowrap">
+          <select id="bulkKind"><option value="">自動（点名から判定）</option>${C.KIND_CODES.map(k => `<option value="${k}">${C.KIND[k]}</option>`).join('')}<optgroup label="杭写真とは別フォルダ">${C.CTRL_CODES.map(k => `<option value="${k}"${k === 'TK' ? ' selected' : ''}>${C.KIND[k]}</option>`).join('')}</optgroup></select></div>
+        <div class="row" style="margin-top:8px"><button class="btn" data-act="bulkOff">やめる</button><button class="btn pri" data-act="bulkApply" ${B.size ? '' : 'disabled'}>適用</button></div></div>` : ''}`;
+  }
+  function bulkRow(p) {
+    const on = S.bulk.has(p.name);
+    return `<div class="cand" data-act="bsel" data-name="${esc(p.name)}"><span style="font-size:22px;width:26px;color:${on ? 'var(--g)' : '#aaa'}">${on ? '☑' : '☐'}</span><b>${esc(p.name)}</b><small class="note">${kindLabel(p)}</small></div>`;
+  }
+  async function bulkApply() {
+    const v = $('#bulkKind').value; let n = 0;
+    for (const nm of S.bulk) {
+      const p = S.ptMap[nm]; if (!p) continue;
+      const before = kindName(p);
+      if (v) p.kind = v; else delete p.kind;
+      if (kindName(p) !== before) { p.kindChangedAt = Date.now(); p.kindBefore = before; n++; }
+    }
+    if (n) S.site.changedAt = Date.now();
+    await saveSite(); S.bulk = null; toast(`${n}点の杭種を「${v ? C.KIND[v] : '自動'}」にしました`); renderList();
   }
 
   // ================= 配置図 =================
@@ -501,7 +541,7 @@
     $('#main').innerHTML = `<div class="mapwrap" id="mapwrap"><canvas id="map"></canvas>
       <div class="mapbtns"><button class="btn" data-act="mapFit">全体</button><button class="btn" data-act="mapMe">現在地</button>
       <button class="btn" data-act="mapZ" data-v="1.5">＋</button><button class="btn" data-act="mapZ" data-v="0.67">－</button></div></div>
-      <p class="note">●灰：未撮影 ●橙：片方のみ ●緑：完了 ◎青：現在地（円はGPS誤差）。点をタップで選択。</p>`;
+      <p class="note">●灰：未撮影 ●橙：片方のみ ●緑：完了（▲基準点 ■多角点）◎青：現在地（円はGPS誤差）。点をタップで選択。</p>`;
     const cv = $('#map');
     cv.addEventListener('pointerdown', mapDown); cv.addEventListener('pointermove', mapMove);
     cv.addEventListener('pointerup', mapUp); cv.addEventListener('pointercancel', mapUp);
@@ -544,7 +584,12 @@
       if (sx < -20 || sy < -20 || sx > W + 20 || sy > H + 20) continue;
       const st = status(p.name).st;
       g.fillStyle = st === 'done' ? '#1d7a3e' : st === 'part' ? '#c98a00' : '#9aa19a';
-      g.beginPath(); g.arc(sx, sy, p.name === S.sel ? 9 : 6, 0, Math.PI * 2); g.fill();
+      const r = p.name === S.sel ? 9 : 6, kc = kindCode(p);
+      g.beginPath();
+      if (kc === 'KJ') { g.moveTo(sx, sy - r * 1.4); g.lineTo(sx + r * 1.2, sy + r * 0.8); g.lineTo(sx - r * 1.2, sy + r * 0.8); g.closePath(); }
+      else if (kc === 'TK') g.rect(sx - r, sy - r, r * 2, r * 2);
+      else g.arc(sx, sy, r, 0, Math.PI * 2);
+      g.fill();
       if (p.name === S.sel) { g.strokeStyle = '#d9342b'; g.lineWidth = 3; g.beginPath(); g.arc(sx, sy, 14, 0, Math.PI * 2); g.stroke(); }
       if (showLabel) { g.fillStyle = '#111'; g.font = (p.name === S.sel ? 'bold 15px' : '12px') + ' sans-serif'; g.fillText(p.name, sx + 9, sy - 7); }
     }
@@ -610,7 +655,7 @@
       <div class="card"><h2>ZIP出力（PC取込・バックアップ）</h2>
         ${stale ? `<div class="alert">${le ? `最後の出力（${fmtDate(le)}）以降に、撮影・削除・杭種の変更があります。PCに取り込み済みの場合は、ZIPを出力し直してリネームからやり直してください。` : 'まだ一度も出力していません。その日の撮影が終わったら出力して、PCやクラウドに保存してください。'}</div>` : `<p class="note">最終出力：${fmtDate(le)}</p>`}
         <button class="btn pri blk" data-act="export">ZIPを作成</button>
-        <p class="note">内容：杭写真／その他写真／撮影記録.csv／測点一覧.csv${(S.site.parcels || []).length ? '／並び順案.csv' : ''}／復元用データ</p></div>
+        <p class="note">内容：杭写真／基準点・多角点写真／その他写真／撮影記録.csv／測点一覧.csv${(S.site.parcels || []).length ? '／並び順案.csv' : ''}／復元用データ</p></div>
       <div class="card"><h2>測点データ（SIMA）</h2>
         <p class="note">読込済み ${pts.filter(p => p.src !== 'added').length}点・現場追加 ${pts.filter(p => p.src === 'added').length}点${(S.site.parcels || []).length ? '・画地 ' + S.site.parcels.length + '件' : ''}</p>
         <button class="btn blk" data-act="sima">SIMAを読み込む（追加・更新）</button></div>
@@ -690,10 +735,10 @@
       for (const p of act) {
         const buf = await DB.blob(p.id); if (!buf) continue;
         const fn = fileName(p);
-        const folder = p.cat === 'other' ? 'その他写真' : '杭写真';
+        const folder = p.cat === 'other' ? 'その他写真' : (S.ptMap[p.point] && isCtrl(S.ptMap[p.point]) ? '基準点・多角点写真' : '杭写真');
         entries.push({ name: `${root}/${folder}/${fn}`, data: new Uint8Array(buf), date: new Date(p.takenAt) });
         const pt = S.ptMap[p.point];
-        recRows.push([p.seq, fn, p.cat === 'other' ? p.label : '杭', p.point, p.cat === 'other' ? '' : kindPt(p.point), p.cat === '1' ? '遠景' : p.cat === '2' ? '近景' : '',
+        recRows.push([p.seq, fn, p.cat === 'other' ? p.label : (pt && isCtrl(pt) ? kindName(pt) : '杭'), p.point, p.cat === 'other' ? '' : kindPt(p.point), p.cat === '1' ? '遠景' : p.cat === '2' ? '近景' : '',
           C.exifDate(new Date(p.takenAt)), p.lat != null ? p.lat.toFixed(7) : '', p.lon != null ? p.lon.toFixed(7) : '', p.acc ?? '', pt && pt.src === 'added' ? '○' : '', p.memo || '']);
         const { thumb, ...m } = p; recs.push(Object.assign(m, { path: `${folder}/${fn}` }));
       }
@@ -701,7 +746,7 @@
       const now = new Date();
       entries.push({ name: `${root}/撮影記録.csv`, data: enc.encode(C.csv(recRows)), date: now });
       const ptRows = [['点名', '杭種', '杭種記号', '杭種の決め方', '杭種変更日時', 'X(北)', 'Y(東)', '遠景', '近景', '現場追加点']];
-      for (const p of S.site.points) { const s = status(p.name); ptRows.push([p.name, kindName(p), kindCode(p), p.kind ? '手動' : '自動(' + C.KIND_POS[kindPos()].replace(/（.*$/, '') + ')', p.kindChangedAt ? C.exifDate(new Date(p.kindChangedAt)) : '', p.x ?? '', p.y ?? '', s.far ? '○' : '', s.near ? '○' : '', p.src === 'added' ? '○' : '']); }
+      for (const p of S.site.points) { const s = status(p.name); ptRows.push([p.name, kindName(p), kindCode(p), p.kind ? '手動' : (kindUnsure(p) ? '判定できず' : '点名(' + ({ auto: '自動', head: '先頭', tail: '末尾' })[kindPos()] + ')'), p.kindChangedAt ? C.exifDate(new Date(p.kindChangedAt)) : '', p.x ?? '', p.y ?? '', s.far ? '○' : '', s.near ? '○' : '', p.src === 'added' ? '○' : '']); }
       entries.push({ name: `${root}/測点一覧.csv`, data: enc.encode(C.csv(ptRows)), date: now });
       if ((S.site.parcels || []).length) {
         const rows = [['地権者名', '並び順', '点名', '地番', 'X', 'Y']];
@@ -876,6 +921,9 @@
       otherShoot: () => { const info = { cat: 'other', label: $('#otLabel').value, memo: $('#otMemo').value.trim() }; closeDlg(); startShot(info); },
       view: () => viewPhoto(+d.id), delPhoto: () => deletePhoto(+d.id), close: closeDlg,
       lf: () => { S.listFilter = d.v; renderList(); },
+      bulkOn: () => { S.bulk = new Set(); renderList(); }, bulkOff: () => { S.bulk = null; renderList(); }, bulkApply,
+      bsel: () => { S.bulk.has(d.name) ? S.bulk.delete(d.name) : S.bulk.add(d.name); renderList(); },
+      bulkAll: () => { document.querySelectorAll('[data-act=bsel]').forEach(e => S.bulk.add(e.dataset.name)); renderList(); },
       mapFit: () => { mapFit(); drawMap(); }, mapZ: () => { const cv = $('#map'); zoomAt(+d.v, cv.clientWidth / 2, cv.clientHeight / 2); },
       mapMe: () => { if (S.gps && S.gps.x != null) { M.cx = S.gps.x; M.cy = S.gps.y; M.follow = true; if (M.sc < 1) M.sc = 3; drawMap(); } else toast('現在地がわかりません（GPSまたは座標系を確認）'); },
       export: exportZip, shareZip, dlZip, mailZip: () => mailZip(+d.i), favDlg, favAdd, favDel: () => favDel(+d.i), favUp: () => favUp(+d.i), favBack, sima: () => pickSima(), saveSet: saveSettings, autoZone,
