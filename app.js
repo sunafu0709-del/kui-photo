@@ -4,7 +4,7 @@
   const C = window.KuiCore;
   const $ = s => document.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VER = '1.2.1';
+  const APP_VER = '1.3.0';
   // 解像度プリセット（4:3 横固定）。台帳枠 8.67cm 幅での印刷密度を併記
   const QUALITY = {
     low: { label: '軽量', w: 1024, h: 768, kb: 150, dpi: 300, note: '容量優先・印刷判読の下限' },
@@ -125,7 +125,7 @@
 
   // ================= 画面切替 =================
   async function goHome() {
-    S.view = 'home'; S.site = null;
+    S.view = 'home'; S.site = null; S.lastZip = null;
     $('#tabs').classList.add('hidden'); $('#backBtn').classList.add('hidden');
     $('#title').textContent = '測量杭 写真撮影';
     const sites = (await DB.all('sites')).sort((a, b) => b.updated - a.updated);
@@ -148,6 +148,10 @@
         <label class="f">写真の解像度（4:3 横・この現場の全写真に適用）</label>${qualitySelect('newQ', 'std')}
         <button class="btn pri blk" data-act="create">作成して SIMA を読み込む</button>
         <button class="btn blk" style="margin-top:8px" data-act="createNoSima">SIMAなしで作成</button>
+      </div>
+      <div class="card"><h2>メール送信先（お気に入り）</h2>
+        <p class="note">${favs().length ? favs().map(x => esc(x.name)).join('・') : 'ZIPをメールで送る相手を登録しておけます。'}</p>
+        <button class="btn blk" data-act="favDlg">送信先の登録・編集</button>
       </div>
       <div class="card"><h2>バックアップから復元</h2>
         <p class="note">このアプリで出力したZIPから現場を復元します（機種変更・データ消失時）。</p>
@@ -715,17 +719,74 @@
       busy(false);
       const file = new File([blob], zipName, { type: 'application/zip' });
       const canShare = navigator.canShare && navigator.canShare({ files: [file] });
-      S.lastZip = file;
-      openDlg(`<h3>ZIPを作成しました</h3><p>${esc(zipName)}<br>${act.length}枚・${(blob.size / 1048576).toFixed(1)}MB</p>
-        ${canShare ? `<button class="btn pri blk" data-act="shareZip">共有・保存（ファイル／Drive／メール等）</button>` : ''}
-        <button class="btn blk" style="margin-top:8px" data-act="dlZip">ダウンロード</button>
-        <p class="note">iPhone：「共有・保存」→「"ファイル"に保存」が確実です。</p>
-        <button class="btn blk" style="margin-top:8px" data-act="close">閉じる</button>`);
+      S.lastZip = file; S.lastZipInfo = { count: act.length, canShare };
+      showZipDlg();
     } catch (err) {
       busy(false);
       openDlg(`<h3>ZIPを作成できませんでした</h3><p>${esc(err.message || err)}</p><button class="btn pri blk" data-act="close">閉じる</button>`);
     }
   }
+  function showZipDlg() {
+    const f = S.lastZip; if (!f) return;
+    const mb = f.size / 1048576;
+    openDlg(`<h3>ZIPを作成しました</h3><p>${esc(f.name)}<br>${S.lastZipInfo.count}枚・${mb.toFixed(1)}MB</p>
+      ${S.lastZipInfo.canShare ? `<button class="btn pri blk" data-act="shareZip">共有・保存（ファイル／Drive／メール等）</button>` : ''}
+      <button class="btn blk" style="margin-top:8px" data-act="dlZip">ダウンロード</button>
+      <p class="note">iPhone：「共有・保存」→「"ファイル"に保存」が確実です。</p>
+      <h3 style="margin-top:16px;font-size:16px">メールで送る</h3>
+      ${favButtons()}
+      ${mb > 20 ? `<p class="alert" style="margin-top:8px">ZIPが${mb.toFixed(0)}MBあります。メールの添付上限（多くは20〜25MB）を超えて送れない場合は、「共有・保存」からGoogleドライブ等に保存して共有してください。</p>` : ''}
+      <p class="note" id="mailMsg"></p>
+      <button class="btn blk" style="margin-top:4px" data-act="favDlg">送信先の登録・編集</button>
+      <button class="btn blk" style="margin-top:8px" data-act="close">閉じる</button>`);
+  }
+  // ---------- メール送信先（お気に入り・端末内に保存） ----------
+  const FAV_KEY = 'kuiMailFav';
+  const favs = () => { try { return JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); } catch (e) { return []; } };
+  const saveFavs = a => localStorage.setItem(FAV_KEY, JSON.stringify(a));
+  function favButtons() {
+    const f = favs();
+    if (!f.length) return '<p class="note">よく使う送信先を登録すると、ここにボタンが出ます。</p>';
+    return f.map((x, i) => `<button class="btn blk" style="margin-top:8px;justify-content:flex-start;text-align:left" data-act="mailZip" data-i="${i}">📧 <b>${esc(x.name)}</b><small style="margin-left:auto;color:var(--mut);overflow:hidden;text-overflow:ellipsis">${esc(x.email)}</small></button>`).join('');
+  }
+  function mailZip(i) {
+    const f = favs()[i], z = S.lastZip; if (!f || !z) return;
+    const subject = `【杭写真】${S.site ? S.site.name : ''} ${fmtDate(Date.now())}`;
+    const body = `${S.site ? S.site.name : ''} の杭写真をお送りします。\nファイル：${z.name}`;
+    // 宛先をコピー（待たずに共有を開く：iPhoneは操作直後でないと共有メニューが開けないため）
+    let copied = false;
+    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(f.email).then(() => { copied = true; }).catch(() => { }); copied = true; }
+    const msg = $('#mailMsg');
+    if (S.lastZipInfo.canShare) {
+      if (msg) msg.innerHTML = copied ? `宛先 <b>${esc(f.email)}</b> をコピーしました。メールアプリを選び、<b>宛先欄に貼り付け</b>てください。` : `宛先：<b>${esc(f.email)}</b>（メールアプリで入力してください）`;
+      navigator.share({ files: [z], title: subject, text: body }).catch(e => { if (e.name !== 'AbortError' && msg) msg.textContent = '共有できませんでした。ダウンロードしてから添付してください。'; });
+    } else {
+      dlZip();
+      if (msg) msg.textContent = 'ZIPをダウンロードしました。開いたメールにZIPを添付してください。';
+      location.href = `mailto:${encodeURIComponent(f.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body + '\n\n（ダウンロードしたZIPを添付してください）')}`;
+    }
+  }
+  function favDlg() {
+    const f = favs();
+    openDlg(`<h3>メール送信先（お気に入り）</h3>
+      <p class="note">この端末にだけ保存されます。どの現場からも使えます。</p>
+      ${f.length ? f.map((x, i) => `<div class="cand"><div><b>${esc(x.name)}</b><br><small class="note">${esc(x.email)}</small></div><span class="d">
+        ${i > 0 ? `<button class="btn" style="min-height:36px;padding:4px 10px" data-act="favUp" data-i="${i}">↑</button>` : ''}
+        <button class="btn warn" style="min-height:36px;padding:4px 10px" data-act="favDel" data-i="${i}">削除</button></span></div>`).join('') : '<p class="note">まだ登録がありません。</p>'}
+      <label class="f">表示名</label><input id="favName" placeholder="例：事務所、山田さん">
+      <label class="f">メールアドレス</label><input id="favMail" type="email" inputmode="email" autocapitalize="off" placeholder="例：office@example.jp">
+      <button class="btn pri blk" style="margin-top:10px" data-act="favAdd">追加</button>
+      <button class="btn blk" style="margin-top:8px" data-act="favBack">${S.lastZip && S.view === 'site' ? '戻る' : '閉じる'}</button>`);
+  }
+  function favAdd() {
+    const name = $('#favName').value.trim(), email = $('#favMail').value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { $('#favMail').focus(); $('#favMail').style.borderColor = 'var(--warn)'; return; }
+    const f = favs(); f.push({ name: name || email.split('@')[0], email }); saveFavs(f); favDlg();
+  }
+  function favDel(i) { const f = favs(); if (!confirm(`「${f[i].name}」を削除しますか？`)) return; f.splice(i, 1); saveFavs(f); favDlg(); }
+  function favUp(i) { const f = favs(); if (i > 0) { [f[i - 1], f[i]] = [f[i], f[i - 1]]; saveFavs(f); } favDlg(); }
+  function favBack() { if (S.lastZip && S.view === 'site') showZipDlg(); else { closeDlg(); if (S.view === 'home') goHome(); } }
+
   async function shareZip() {
     try { await navigator.share({ files: [S.lastZip], title: S.lastZip.name }); }
     catch (e) { if (e.name !== 'AbortError') toast('共有できませんでした。ダウンロードをお試しください'); }
@@ -817,7 +878,7 @@
       lf: () => { S.listFilter = d.v; renderList(); },
       mapFit: () => { mapFit(); drawMap(); }, mapZ: () => { const cv = $('#map'); zoomAt(+d.v, cv.clientWidth / 2, cv.clientHeight / 2); },
       mapMe: () => { if (S.gps && S.gps.x != null) { M.cx = S.gps.x; M.cy = S.gps.y; M.follow = true; if (M.sc < 1) M.sc = 3; drawMap(); } else toast('現在地がわかりません（GPSまたは座標系を確認）'); },
-      export: exportZip, shareZip, dlZip, sima: () => pickSima(), saveSet: saveSettings, autoZone,
+      export: exportZip, shareZip, dlZip, mailZip: () => mailZip(+d.i), favDlg, favAdd, favDel: () => favDel(+d.i), favUp: () => favUp(+d.i), favBack, sima: () => pickSima(), saveSet: saveSettings, autoZone,
       purgeOld, delSite
     };
     if (H[a]) H[a]();
