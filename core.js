@@ -96,9 +96,10 @@
   }
 
   // ---------------- 点名・杭種 ----------------
-  const KIND = { S: '石杭', C: 'コンクリート杭', P: 'プラスチック杭', M: '金属プレート', R: '金属鋲', N: '刻み', Y: '図上点(仮杭)', KJ: '基準点', TK: '多角点' };
-  const KIND_CODES = ['S', 'C', 'P', 'M', 'R', 'N', 'Y'];       // 点名の英字から判定する杭種
-  const CTRL_CODES = ['KJ', 'TK'];                             // 手動でのみ設定（杭写真とは別フォルダ）
+  const KIND = { S: '石杭', C: 'コンクリート杭', P: 'プラスチック杭', M: '金属プレート', R: '金属鋲', N: '刻み', I: '表示杭', Y: '図上点(仮杭)', KJ: '基準点', TK: '多角点' };
+  const KIND_CODES = ['S', 'C', 'P', 'M', 'R', 'N', 'I', 'Y'];       // 点名の英字から判定する杭種
+  const CTRL_CODES = ['KJ', 'TK'];
+  const NO_SETTING_CODES = ['I'];                              // 既設・新設の選択が不要な杭種（表示杭）                             // 手動でのみ設定（杭写真とは別フォルダ）
   const KIND_POS = { auto: '自動（末尾が杭種記号なら末尾、なければ先頭）', head: '先頭の英字', tail: '末尾の英字' };
   /** 点名から杭種記号を判定。pos: 'auto' | 'head' | 'tail' */
   function kindCodeOf(name, pos) {
@@ -448,7 +449,7 @@
   }
 
   const api = {
-    ZONES, llToXY, xyToLL, guessZone, kindOf, kindCodeOf, kindSure, KIND, KIND_CODES, CTRL_CODES, KIND_POS, sanitizeName, normName, decodeText, parseSIMA, orderParcel,
+    ZONES, llToXY, xyToLL, guessZone, kindOf, kindCodeOf, kindSure, KIND, KIND_CODES, CTRL_CODES, NO_SETTING_CODES, KIND_POS, sanitizeName, normName, decodeText, parseSIMA, orderParcel,
     exifDate, parseExifDate, readExifDate, buildExifSegment, insertExif, crc32, makeZipParts, readZip, csv,
     distBearing, bearingLabel, speechToName, matchPoints, pad
   };
